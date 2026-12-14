@@ -1,43 +1,42 @@
-# OpenSkills Registry Configuration
-# This file defines the registry metadata and settings
+# kungfu-registry: description of this registry.
+#
+# kungfu reads the registry from its URL (index.db and packages/ at the root),
+# not from this file. It records the registry's name and the rules that
+# scripts/check-skills.py and the workflows enforce, for people and tools that
+# want them in one place.
 
 [registry]
-# Unique name for this registry
-name = "openskills-public"
-# Display name shown in CLI
-display_name = "OpenSkills Public Registry"
-# Description of this registry
-description = "Official public skill registry for OpenSkills"
-# Base URL for serving index.db and skill packages
-# For GitHub: https://raw.githubusercontent.com/{owner}/{repo}/{branch}
-url = "https://raw.githubusercontent.com/openskills/openskills-registry/main"
-# Registry format version
-version = "1.0.0"
-# Maintainer contact
-maintainer = "OpenSkills Contributors"
+# Suggested name for `kungfu registry add --name`.
+name = "kungfu-public"
+display_name = "kungfu public registry"
+description = "Public, security-scanned Agent Skills for kungfu"
+# Standard registry URL: kungfu downloads {url}/index.db and {url}/packages/.
+url = "https://raw.githubusercontent.com/agentskillspro/kungfu-registry/main"
+repository = "https://github.com/agentskillspro/kungfu-registry"
+maintainer = "AgentSkillsPro"
+license = "Apache-2.0"
 
 [index]
-# Path to SQLite index database (relative to repo root)
+# SQLite index written by `kungfu registry build-index` (schema version 2).
 path = "index.db"
-# Schema version
+packages = "packages"
 schema_version = 2
 
-[verification]
-# Whether skills require explicit verification
-require_approval = true
-# Minimum maintainer approvals for verified status
-min_approvals = 1
-# Labels that grant verified status
-verified_labels = ["verified", "official"]
-
 [skills]
-# Directory containing skill packages
 directory = "skills"
-# Required fields in SKILL.md frontmatter
-required_fields = ["name", "description"]
-# Maximum description length
+required_fields = ["name", "description", "license"]
 max_description_length = 1024
-# Skill name validation pattern
-name_pattern = "^[a-z][a-z0-9-]{0,63}$"
-# Reserved name prefixes (cannot be used by community)
-reserved_prefixes = ["anthropic-", "claude-", "openai-", "test-", "_"]
+# Folder name = frontmatter name.
+name_pattern = "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+max_name_length = 64
+reserved_prefixes = ["openai-", "test-"]
+reserved_words = ["anthropic", "claude"]
+allowed_files = ["SKILL.md", "skill.wasm", "metadata.json", "LICENSE", "LICENSE.txt", "LICENSE.md"]
+allowed_dirs = ["scripts", "references", "assets"]
+max_file_mb = 2
+max_skill_mb = 5
+
+[verification]
+# A merged skill is unverified until a maintainer runs the "Verify skill"
+# workflow, which writes skills/<name>/metadata.json.
+workflow = ".github/workflows/verify-skill.yml"

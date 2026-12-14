@@ -1,139 +1,143 @@
-name: PR Skill Validation
+name: PR validation
+
+# Checks a pull request's skills: the registry's layout and frontmatter rules
+# (scripts/check-skills.py), then `kungfu validate` and `kungfu scan` on each
+# changed skill. Results go to the job summary.
+#
+# Runs on `pull_request`, so a pull request from a fork gets a read-only token
+# and no secrets. Nothing here writes to the repository.
 
 on:
   pull_request:
-    paths:
-      - 'skills/**'
-    types: [opened, synchronize, reopened]
+  workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: write
-  checks: write
+
+concurrency:
+  group: pr-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # kungfu has no release yet, so it is built from source at a pinned commit.
+  # TODO: install a release binary instead once agentskillspro/kungfu#30 ships.
+  KUNGFU_REV: e5eaecdb44d5e2967fcebb88464050b8cf6d3a8c
 
 jobs:
   validate:
+    name: Validate skills
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # The merge commit and its first parent (the base branch), so the
+          # checker can diff them.
+          fetch-depth: 2
+          persist-credentials: false
 
-      - name: Get changed skills
-        id: changed
+      - name: Check layout and frontmatter
+        id: layout
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD \
-            | grep '^skills/' \
-            | cut -d'/' -f2 \
-            | sort -u \
-            | tr '\n' ' ')
-          echo "skills=$CHANGED" >> $GITHUB_OUTPUT
-          echo "Changed skills: $CHANGED"
-
-      - name: Install Rust
-        if: steps.changed.outputs.skills != ''
-        uses: dtolnay/rust-action@stable
-
-      - name: Cache Rust dependencies
-        if: steps.changed.outputs.skills != ''
-        uses: Swatinem/rust-cache@v2
-
-      - name: Install openskills CLI
-        if: steps.changed.outputs.skills != ''
-        run: |
-          git clone --depth 1 https://github.com/openskills/openskills.git /tmp/openskills
-          cd /tmp/openskills/openskills-runtime
-          cargo build --release
-          cp target/release/openskills $GITHUB_WORKSPACE/openskills
-          chmod +x $GITHUB_WORKSPACE/openskills
-
-      - name: Validate skills
-        if: steps.changed.outputs.skills != ''
-        id: validate
-        run: |
-          ERRORS=""
-          SUCCESS=""
-          for skill in ${{ steps.changed.outputs.skills }}; do
-            echo "Validating: skills/$skill"
-            if ./openskills validate "skills/$skill" 2>&1; then
-              SUCCESS="$SUCCESS\n- $skill: PASSED"
-            else
-              ERRORS="$ERRORS\n- $skill: FAILED"
-            fi
-          done
-
-          echo "success<<EOF" >> $GITHUB_OUTPUT
-          echo -e "$SUCCESS" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
-          echo "errors<<EOF" >> $GITHUB_OUTPUT
-          echo -e "$ERRORS" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
-          if [ -n "$ERRORS" ]; then
-            echo "has_errors=true" >> $GITHUB_OUTPUT
+          list="$RUNNER_TEMP/skills-to-scan.txt"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            python3 scripts/check-skills.py --pr --list-out "$list"
           else
-            echo "has_errors=false" >> $GITHUB_OUTPUT
+            python3 scripts/check-skills.py --list-out "$list"
+          fi
+          if [ -s "$list" ]; then
+            echo "scan=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "scan=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Check for name conflicts
-        if: steps.changed.outputs.skills != ''
-        run: |
-          for skill in ${{ steps.changed.outputs.skills }}; do
-            SKILL_MD="skills/$skill/SKILL.md"
-            if [ -f "$SKILL_MD" ]; then
-              # Extract name from YAML frontmatter
-              NAME=$(sed -n '/^---$/,/^---$/p' "$SKILL_MD" | grep '^name:' | sed 's/name: *//')
-
-              # Check name matches directory
-              if [ "$NAME" != "$skill" ]; then
-                echo "ERROR: Skill name '$NAME' doesn't match directory '$skill'"
-                exit 1
-              fi
-
-              # Check reserved prefixes
-              for prefix in "anthropic-" "claude-" "openai-" "test-" "_"; do
-                if [[ "$NAME" == ${prefix}* ]]; then
-                  echo "ERROR: Skill name '$NAME' uses reserved prefix '$prefix'"
-                  exit 1
-                fi
-              done
-            fi
-          done
-
-      - name: Post validation comment
-        if: steps.changed.outputs.skills != ''
-        uses: actions/github-script@v7
+      - name: Restore kungfu from cache
+        if: steps.layout.outputs.scan == 'true'
+        id: kungfu-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          script: |
-            const hasErrors = '${{ steps.validate.outputs.has_errors }}' === 'true';
-            const success = `${{ steps.validate.outputs.success }}`;
-            const errors = `${{ steps.validate.outputs.errors }}`;
+          path: ~/kungfu-bin
+          key: kungfu-${{ runner.os }}-${{ env.KUNGFU_REV }}
 
-            let body = '## Skill Validation Results\n\n';
+      - name: Install Rust
+        if: steps.layout.outputs.scan == 'true' && steps.kungfu-cache.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
+        with:
+          toolchain: stable
 
-            if (success.trim()) {
-              body += '### Passed\n' + success + '\n\n';
-            }
+      - name: Build kungfu
+        if: steps.layout.outputs.scan == 'true' && steps.kungfu-cache.outputs.cache-hit != 'true'
+        env:
+          # Faster CI build; the binary is only used for checks here.
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: |
+          cargo install --locked --git https://github.com/agentskillspro/kungfu \
+            --rev "$KUNGFU_REV" --root "$HOME/kungfu-bin" kungfu-skills
 
-            if (errors.trim()) {
-              body += '### Failed\n' + errors + '\n\n';
-              body += '> Please fix the validation errors and push again.\n';
-            }
+      - name: Validate and scan changed skills
+        if: steps.layout.outputs.scan == 'true'
+        run: |
+          # Ignore any kungfu.toml in the checkout, and keep kungfu's state
+          # out of the workspace.
+          : > "$RUNNER_TEMP/kungfu.toml"
+          export KUNGFU_CONFIG="$RUNNER_TEMP/kungfu.toml"
+          export KUNGFU_DATA_DIR="$RUNNER_TEMP/kungfu-data"
+          kungfu="$HOME/kungfu-bin/bin/kungfu"
+          "$kungfu" --version
 
-            if (!hasErrors) {
-              body += '**All validations passed.**\n\n';
-              body += 'Note: Skills submitted via PR will be marked as **unverified** until reviewed by maintainers.';
-            }
+          {
+            echo "## kungfu validate and scan"
+            echo
+            echo "| Skill | validate | scan |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-            github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: body
-            });
+          failed=0
+          # Names were checked against ^[a-z][a-z0-9-]*$ by check-skills.py.
+          while IFS= read -r name; do
+            dir="skills/$name"
+            # Output from kungfu quotes the skill's text, so stop the runner
+            # from reading any "::command::" lines in it.
+            token=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
 
-      - name: Fail if validation errors
-        if: steps.validate.outputs.has_errors == 'true'
-        run: exit 1
+            echo "::group::kungfu validate $dir"
+            echo "::stop-commands::$token"
+            validate="pass"
+            "$kungfu" validate "$dir" || validate="fail"
+            # The text report doesn't load the manifest; --json also does,
+            # which catches errors such as reserved words in the name.
+            if ! "$kungfu" --json validate "$dir" > "$RUNNER_TEMP/validate.json"; then
+              validate="fail"
+              python3 -c 'import json, sys
+          for e in json.load(open(sys.argv[1])).get("errors", []): print("error:", e)' \
+                "$RUNNER_TEMP/validate.json" || true
+            fi
+            echo "::$token::"
+            echo "::endgroup::"
+            [ "$validate" = "pass" ] || failed=1
+
+            echo "::group::kungfu scan $dir"
+            echo "::stop-commands::$token"
+            set +e
+            "$kungfu" scan "$dir" --verbose --fail-on critical
+            code=$?
+            set -e
+            echo "::$token::"
+            echo "::endgroup::"
+            case "$code" in
+              0) scan="pass" ;;
+              3) scan="fail: critical findings"; failed=1 ;;
+              *) scan="fail: scanner error (exit $code)"; failed=1 ;;
+            esac
+            echo "| \`$name\` | $validate | $scan |" >> "$GITHUB_STEP_SUMMARY"
+          done < "$RUNNER_TEMP/skills-to-scan.txt"
+
+          {
+            echo
+            echo "Full output, including warnings, is in the job log. A merged skill starts unverified until a maintainer verifies it."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"

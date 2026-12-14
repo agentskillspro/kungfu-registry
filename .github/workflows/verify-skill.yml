@@ -1,253 +1,102 @@
-name: Verify Skill
+name: Verify skill
+
+# Marks a merged skill as verified (or unverified) after a maintainer has
+# reviewed it, then rebuilds the index.
+#
+# Run it from the Actions tab, or:
+#   gh workflow run verify-skill.yml -f skill=<name> -f action=verify
+#
+# Only people with write access can run a workflow_dispatch workflow. It works
+# on main only: it never checks out pull request code.
 
 on:
-  pull_request:
-    types: [labeled]
-  issue_comment:
-    types: [created]
   workflow_dispatch:
     inputs:
-      skill_name:
-        description: 'Skill name to verify'
+      skill:
+        description: Skill name (the folder under skills/)
         required: true
         type: string
       action:
-        description: 'Action to perform'
+        description: Mark it verified or unverified
         required: true
         type: choice
+        default: verify
         options:
           - verify
           - unverify
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
+
+concurrency:
+  group: verify-skill
+  cancel-in-progress: false
 
 jobs:
-  # Verify via label on PR
-  verify-via-label:
-    if: github.event_name == 'pull_request' && github.event.label.name == 'verified'
+  mark:
+    name: Update metadata.json
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
-      - name: Check maintainer permission
-        uses: actions/github-script@v7
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          script: |
-            const { data: permission } = await github.rest.repos.getCollaboratorPermissionLevel({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              username: context.actor,
-            });
-            if (!['admin', 'write'].includes(permission.permission)) {
-              core.setFailed('Only maintainers can verify skills');
-            }
+          ref: main
 
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          fetch-depth: 0
-
-      - name: Get changed skills from PR
-        id: skills
+      - name: Write metadata.json
+        env:
+          SKILL: ${{ inputs.skill }}
+          ACTION: ${{ inputs.action }}
+          ACTOR: ${{ github.actor }}
         run: |
-          SKILLS=$(git diff --name-only origin/${{ github.base_ref }}...HEAD \
-            | grep '^skills/' \
-            | cut -d'/' -f2 \
-            | sort -u \
-            | tr '\n' ' ')
-          echo "skills=$SKILLS" >> $GITHUB_OUTPUT
+          python3 - <<'PY'
+          import datetime, json, os, re, subprocess, sys
+          from pathlib import Path
 
-      - name: Mark skills as verified
-        if: steps.skills.outputs.skills != ''
-        run: |
-          for skill in ${{ steps.skills.outputs.skills }}; do
-            METADATA="skills/$skill/metadata.json"
-            if [ -f "$METADATA" ]; then
-              # Update existing metadata
-              jq '.verified = true | .verified_at = now | .verified_by = "${{ github.actor }}"' \
-                "$METADATA" > "$METADATA.tmp" && mv "$METADATA.tmp" "$METADATA"
-            else
-              # Create new metadata
-              cat > "$METADATA" << EOF
-            {
-              "verified": true,
-              "verified_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-              "verified_by": "${{ github.actor }}"
-            }
-            EOF
-            fi
-            echo "Marked $skill as verified"
-          done
+          skill, action, actor = os.environ["SKILL"], os.environ["ACTION"], os.environ["ACTOR"]
+          if not re.fullmatch(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", skill) or len(skill) > 64:
+              sys.exit("Not a valid skill name.")
+          if action not in ("verify", "unverify"):
+              sys.exit("Action must be verify or unverify.")
+          if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?", actor):
+              sys.exit("Unexpected actor name.")
+          folder = Path("skills") / skill
+          if folder.is_symlink() or not (folder / "SKILL.md").is_file():
+              sys.exit(f"skills/{skill}/SKILL.md doesn't exist on main.")
 
-      - name: Commit verification
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add skills/*/metadata.json
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
-            git commit -m "chore: mark skills as verified by @${{ github.actor }}"
-            git push
-          fi
-
-  # Verify via comment command
-  verify-via-comment:
-    if: |
-      github.event_name == 'issue_comment' &&
-      github.event.issue.pull_request &&
-      (startsWith(github.event.comment.body, '/verify') || startsWith(github.event.comment.body, '/unverify'))
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check maintainer permission
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { data: permission } = await github.rest.repos.getCollaboratorPermissionLevel({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              username: context.actor,
-            });
-            if (!['admin', 'write'].includes(permission.permission)) {
-              core.setFailed('Only maintainers can verify skills');
-            }
-
-      - name: Parse command
-        id: command
-        run: |
-          COMMENT="${{ github.event.comment.body }}"
-          if [[ "$COMMENT" == /verify* ]]; then
-            echo "action=verify" >> $GITHUB_OUTPUT
-            SKILL=$(echo "$COMMENT" | sed 's|/verify ||')
-          elif [[ "$COMMENT" == /unverify* ]]; then
-            echo "action=unverify" >> $GITHUB_OUTPUT
-            SKILL=$(echo "$COMMENT" | sed 's|/unverify ||')
-          fi
-          echo "skill=$SKILL" >> $GITHUB_OUTPUT
-
-      - name: Get PR details
-        id: pr
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number,
-            });
-            core.setOutput('head_ref', pr.head.ref);
-            core.setOutput('head_sha', pr.head.sha);
-
-      - name: Checkout PR branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.pr.outputs.head_ref }}
-
-      - name: Update verification status
-        run: |
-          SKILL="${{ steps.command.outputs.skill }}"
-          ACTION="${{ steps.command.outputs.action }}"
-          METADATA="skills/$SKILL/metadata.json"
-
-          if [ ! -d "skills/$SKILL" ]; then
-            echo "ERROR: Skill '$SKILL' not found"
-            exit 1
-          fi
-
-          VERIFIED="false"
-          if [ "$ACTION" == "verify" ]; then
-            VERIFIED="true"
-          fi
-
-          if [ -f "$METADATA" ]; then
-            jq --arg v "$VERIFIED" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg u "${{ github.actor }}" \
-              '.verified = ($v == "true") | .verified_at = $t | .verified_by = $u' \
-              "$METADATA" > "$METADATA.tmp" && mv "$METADATA.tmp" "$METADATA"
-          else
-            cat > "$METADATA" << EOF
-          {
-            "verified": $VERIFIED,
-            "verified_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "verified_by": "${{ github.actor }}"
+          commit = subprocess.run(["git", "rev-parse", "HEAD"], check=True,
+                                  capture_output=True, text=True).stdout.strip()
+          meta = {
+              "verified": action == "verify",
+              "verified_at": datetime.datetime.now(datetime.timezone.utc)
+                             .replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+              "verified_by": actor,
+              "commit": commit,
           }
-          EOF
-          fi
+          (folder / "metadata.json").write_text(json.dumps(meta, indent=2) + "\n")
+          print(f"skills/{skill}/metadata.json: {action} by {actor} at {commit[:7]}")
+          PY
 
-      - name: Commit changes
+      - name: Commit and push
+        env:
+          SKILL: ${{ inputs.skill }}
+          ACTION: ${{ inputs.action }}
+          ACTOR: ${{ github.actor }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add skills/*/metadata.json
+          git add -- "skills/$SKILL/metadata.json"
           if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
-            git commit -m "chore: ${{ steps.command.outputs.action }} ${{ steps.command.outputs.skill }} by @${{ github.actor }}"
-            git push
+            echo "No change."
+            exit 0
           fi
+          if [ "$ACTION" = "verify" ]; then state="verified"; else state="unverified"; fi
+          git -c user.name="github-actions[bot]" -c user.email="" \
+            commit -m "Mark $SKILL as $state" -m "Requested by $ACTOR through the Verify skill workflow."
+          git push origin HEAD:main
 
-      - name: Post confirmation comment
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const action = '${{ steps.command.outputs.action }}';
-            const skill = '${{ steps.command.outputs.skill }}';
-            const emoji = action === 'verify' ? '**verified**' : '**unverified**';
-
-            github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: `Skill \`${skill}\` has been marked as ${emoji} by @${{ github.actor }}.`
-            });
-
-  # Manual verification via workflow dispatch
-  verify-manual:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Update verification status
-        run: |
-          SKILL="${{ github.event.inputs.skill_name }}"
-          ACTION="${{ github.event.inputs.action }}"
-          METADATA="skills/$SKILL/metadata.json"
-
-          if [ ! -d "skills/$SKILL" ]; then
-            echo "ERROR: Skill '$SKILL' not found"
-            exit 1
-          fi
-
-          VERIFIED="false"
-          if [ "$ACTION" == "verify" ]; then
-            VERIFIED="true"
-          fi
-
-          if [ -f "$METADATA" ]; then
-            jq --arg v "$VERIFIED" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg u "${{ github.actor }}" \
-              '.verified = ($v == "true") | .verified_at = $t | .verified_by = $u' \
-              "$METADATA" > "$METADATA.tmp" && mv "$METADATA.tmp" "$METADATA"
-          else
-            mkdir -p "skills/$SKILL"
-            cat > "$METADATA" << EOF
-          {
-            "verified": $VERIFIED,
-            "verified_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "verified_by": "${{ github.actor }}"
-          }
-          EOF
-          fi
-
-      - name: Commit changes
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add skills/*/metadata.json
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
-            git commit -m "chore: ${{ github.event.inputs.action }} ${{ github.event.inputs.skill_name }} by @${{ github.actor }}"
-            git push
-          fi
+  index:
+    name: Rebuild index
+    needs: mark
+    permissions:
+      contents: write
+    uses: ./.github/workflows/rebuild-index.yml

@@ -1,6 +1,8 @@
-# OpenSkills Registry
+# kungfu-registry
 
-The official public skill registry for [OpenSkills](https://github.com/openskills/openskills).
+A public skill registry for [kungfu](https://github.com/agentskillspro/kungfu) (formerly OpenSkills).
+
+> **Note:** the rest of this README predates the rename. The `openskills` CLI and the `openskills/*` GitHub URLs below no longer exist: the CLI is now `kungfu` (see the [kungfu README](https://github.com/agentskillspro/kungfu#readme)), and this repository is `agentskillspro/kungfu-registry`. CI is being repaired ([#1](https://github.com/agentskillspro/kungfu-registry/issues/1)) and the index can't be read over raw URLs yet ([#2](https://github.com/agentskillspro/kungfu-registry/issues/2)). To contribute a skill, follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Overview
 

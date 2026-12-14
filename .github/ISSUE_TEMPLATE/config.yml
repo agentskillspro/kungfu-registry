@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://github.com/agentskillspro/kungfu-registry/discussions/categories/q-a
+    about: Questions about writing, checking or using a skill. Ask in Discussions Q&A.
+  - name: Report a security problem privately
+    url: https://github.com/agentskillspro/kungfu-registry/security/advisories/new
+    about: A skill that exfiltrates data, injects instructions, or gets past kungfu's scanner or sandbox. Please don't open a public issue.

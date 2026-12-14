@@ -1,0 +1,41 @@
+name: Report a problem with a skill
+description: A skill gives wrong commands, is out of date, or doesn't fire when it should.
+title: "Problem with <skill>: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the problem is a security issue (a skill that exfiltrates data, injects instructions, or gets past kungfu's scanner or sandbox), please [report it privately](https://github.com/agentskillspro/kungfu-registry/security/advisories/new) instead.
+  - type: input
+    id: skill
+    attributes:
+      label: Skill
+      placeholder: skills/jq
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong?
+      options:
+        - A command or flag is wrong
+        - It's out of date for the current version of the tool
+        - It didn't fire for a prompt it should handle
+        - It fired for a prompt it shouldn't handle
+        - It doesn't install or load
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The prompt you used, what the skill did, what you expected, and the output of `kungfu scan skills/<name>` if relevant.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent, model and tool version
+      placeholder: "Claude Code with Claude Sonnet; jq 1.7.1"

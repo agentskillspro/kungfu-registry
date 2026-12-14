@@ -1,0 +1,43 @@
+name: Request a skill
+description: Suggest a skill you'd like someone to write for this registry.
+title: "Skill wanted: "
+labels: ["skill-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks. A good request names a concrete tool or task, so someone can pick it up and write the skill. Check the [open requests](https://github.com/agentskillspro/kungfu-registry/issues?q=is%3Aissue+label%3Askill-request) and the `skills/` folder first.
+  - type: input
+    id: tool
+    attributes:
+      label: Tool or task
+      placeholder: "duckdb"
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: What should the skill help an agent do?
+      description: The jobs people actually ask an agent to do with it, and the mistakes agents make today.
+    validations:
+      required: true
+  - type: textarea
+    id: prompts
+    attributes:
+      label: Example prompts that should trigger it
+      placeholder: |
+        - "query this parquet file and show the top 10 customers"
+        - "convert these CSVs into one parquet file"
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Reference material (optional)
+      description: Official docs, man pages or the version you use.
+  - type: checkboxes
+    id: self
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to write this skill myself.

@@ -1,0 +1,38 @@
+name: Submit a skill
+description: You've written a skill and want it in the registry, but would rather not open a pull request yourself.
+title: "Submit skill: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A pull request is the fastest route: see [Add a skill](https://github.com/agentskillspro/kungfu-registry/blob/main/CONTRIBUTING.md#add-a-skill). If you'd rather not, link your skill here and a maintainer or another contributor can turn it into a PR.
+  - type: input
+    id: name
+    attributes:
+      label: Skill name
+      description: It must match the `name` in the frontmatter.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Where is the skill?
+      description: A link to a public repository, gist or folder.
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Check output
+      description: Paste the output of `kungfu validate <folder> && kungfu scan <folder>` if you ran it.
+      render: text
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Confirmations
+      options:
+        - label: I wrote this skill or have the right to contribute it, and I agree to license it under MIT.
+          required: true
+        - label: I checked the commands in it, and it contains no secrets or instructions to fetch and run remote code.
+          required: true

@@ -1,215 +1,80 @@
 # kungfu-registry
 
-A public skill registry for [kungfu](https://github.com/agentskillspro/kungfu) (formerly OpenSkills).
+A public registry of Agent Skills (`SKILL.md`) for [kungfu](https://github.com/agentskillspro/kungfu), the tool that scans, sandboxes and serves skills on your own machines.
 
-> **Note:** the rest of this README predates the rename. The `openskills` CLI and the `openskills/*` GitHub URLs below no longer exist: the CLI is now `kungfu` (see the [kungfu README](https://github.com/agentskillspro/kungfu#readme)), and this repository is `agentskillspro/kungfu-registry`. CI is being repaired ([#1](https://github.com/agentskillspro/kungfu-registry/issues/1)) and the index can't be read over raw URLs yet ([#2](https://github.com/agentskillspro/kungfu-registry/issues/2)). To contribute a skill, follow [CONTRIBUTING.md](CONTRIBUTING.md).
+Every skill here has been through `kungfu validate` and `kungfu scan` in CI, and a maintainer has read it before merging. The registry is a plain Git repository: kungfu reads a SQLite index and zip packages straight from `raw.githubusercontent.com`, so there is no server to run.
 
-## Overview
+## Skills
 
-This repository serves as a public registry for OpenSkills-compatible skills. It provides:
+| Skill | What it does |
+|---|---|
+| [`commit-message`](skills/commit-message/SKILL.md) | Writes a git commit message that follows the repository's conventions. |
+| [`changelog-entry`](skills/changelog-entry/SKILL.md) | Adds a CHANGELOG entry or release section in the file's existing format. |
+| [`pr-description`](skills/pr-description/SKILL.md) | Writes a pull request title and description, filling in the PR template. |
+| [`hello-world`](skills/hello-world/SKILL.md) | The smallest complete skill: checks that installs work, and is a template to copy. |
 
-- **Skill Index**: SQLite database (`index.db`) containing metadata for all published skills
-- **Skill Packages**: Individual skill directories with SKILL.md manifests and WASM modules
-- **Verification Status**: Skills are marked as verified or unverified based on review
+The full, current list is in [`index.db`](index.db), or run `kungfu search` after adding the registry. Want a skill that isn't here? [Request it](https://github.com/agentskillspro/kungfu-registry/issues/new?template=1-request-skill.yml), or see the open [skill requests](https://github.com/agentskillspro/kungfu-registry/issues?q=is%3Aissue+is%3Aopen+label%3Askill-request).
 
-## Using the Registry
+## Install a skill
 
-### Configure the Runtime
+Install kungfu first. It isn't on crates.io yet, so build it from source:
 
-The OpenSkills runtime uses this registry by default. To configure:
-
-```bash
-# Update skill index
-openskills update
-
-# Search for skills
-openskills search "pdf processing"
-
-# Search only verified skills
-openskills search "pdf processing" --verified
-
-# Install a skill
-openskills install pdf-processor
-
-# Install from this specific registry
-openskills install pdf-processor --registry openskills-public
+```sh
+cargo install --locked --git https://github.com/agentskillspro/kungfu kungfu-skills   # the command is `kungfu`
 ```
 
-### URLs
+(or `brew install agentskillspro/tap/kungfu`). Then add this registry and install from it:
 
-| Resource | URL |
-|----------|-----|
-| Index Database | `https://raw.githubusercontent.com/openskills/openskills-registry/main/index.db` |
-| Skill Package | `https://raw.githubusercontent.com/openskills/openskills-registry/main/skills/{name}/` |
-
-## Submitting Skills
-
-### Via Pull Request
-
-1. Fork this repository
-2. Create a new skill directory: `skills/{your-skill-name}/`
-3. Add required files:
-   - `SKILL.md` - Claude Skills compatible manifest with YAML frontmatter
-   - `skill.wasm` - Compiled WebAssembly module (optional for script-based skills)
-4. Submit a pull request
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
-
-### Via Whitelist (Trusted Contributors)
-
-Trusted organizations can have their repositories whitelisted for automatic syncing. Contact the maintainers to request whitelist access.
-
-## Verification Status
-
-| Status | Badge | Description |
-|--------|-------|-------------|
-| Verified | `[VERIFIED]` | Reviewed and approved by maintainers |
-| Unverified | `[UNVERIFIED]` | Auto-indexed, awaiting review |
-
-Unverified skills are functional but haven't been reviewed for security or quality.
-
-## Creating a Private Registry
-
-This repository can be forked to create your own private skill registry:
-
-1. **Fork this repository**
-   ```bash
-   gh repo fork openskills/openskills-registry --clone
-   ```
-
-2. **Install Git LFS**
-   ```bash
-   git lfs install
-   ```
-
-3. **Update configuration**
-   Edit `config/registry.toml` with your registry details:
-   ```toml
-   [registry]
-   name = "my-private-registry"
-   url = "https://raw.githubusercontent.com/my-org/my-registry/main"
-   ```
-
-4. **Configure whitelist** (optional)
-   Edit `config/whitelist.toml` to add your trusted skill sources.
-
-5. **Build initial index**
-   ```bash
-   openskills registry build-index --output index.db
-   ```
-
-6. **Configure runtime to use your registry**
-   Add to `~/.openskills/config.toml`:
-   ```toml
-   [[registry]]
-   name = "my-private-registry"
-   url = "https://raw.githubusercontent.com/my-org/my-registry/main"
-   priority = 50
-   auth = "github"  # For private repos
-   ```
-
-## Repository Structure
-
-```
-openskills-registry/
-├── config/
-│   ├── registry.toml      # Registry configuration
-│   └── whitelist.toml     # Whitelisted source repos
-├── skills/                # Skill packages
-│   └── {skill-name}/
-│       ├── SKILL.md       # Skill manifest
-│       ├── skill.wasm     # WASM module (optional)
-│       └── metadata.json  # Generated metadata
-├── index.db               # SQLite skill index (Git LFS)
-├── .gitattributes         # Git LFS configuration
-└── .github/workflows/     # CI/CD automation
+```sh
+kungfu registry add --name kungfu-public \
+  --url https://raw.githubusercontent.com/agentskillspro/kungfu-registry/main
+kungfu update                                   # download index.db
+kungfu search commit                            # find skills
+kungfu install kungfu-public:commit-message     # download, check the checksum, scan, install
 ```
 
-## CLI Reference
+kungfu downloads the skill's zip from `packages/`, checks it against the SHA-256 in the index, and scans it again before installing. To read a skill before you install it, open its folder under [`skills/`](skills/).
 
-### Registry Management
+### How the registry is laid out
 
-```bash
-# List configured registries
-openskills registry list
-
-# Show registry status (last sync, skill counts)
-openskills registry status
-
-# Add a new registry
-openskills registry add my-registry https://example.com/registry
-
-# Remove a registry
-openskills registry remove my-registry
+```
+skills/<name>/          # one folder per skill; the folder name is the skill's name
+  SKILL.md              # frontmatter (name, description, license, ...) and instructions
+  scripts/ references/ assets/   # optional
+  skill.wasm            # optional: a WebAssembly module kungfu runs in its sandbox
+  metadata.json         # written by the Verify skill workflow, not by contributors
+index.db                # SQLite index read by `kungfu update` (generated)
+packages/<name>-<version>.zip   # what `kungfu install` downloads (generated)
+config/registry.toml    # the registry's name, URL and rules
+scripts/                # the checks CI runs; you can run them locally
 ```
 
-### Skill Operations
+`index.db` and `packages/` are built from `skills/` by CI after each merge, in the format `kungfu registry build-index` writes (schema version 2; see kungfu's [registry docs](https://github.com/agentskillspro/kungfu/blob/main/docs/registry.md)). They are ordinary files in Git, not Git LFS, so the raw URLs serve their contents. Don't edit them by hand.
 
-```bash
-# Update local index from all registries
-openskills update
+## Add a skill
 
-# Update from specific registry
-openskills update --registry openskills-public
+Open a pull request that adds `skills/<name>/SKILL.md`. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules for names and frontmatter, how to check a skill locally, and what reviewers look for. You don't need to know Rust: most skills are a single Markdown file.
 
-# Search skills
-openskills search calculator
+## What CI checks
 
-# Search verified skills only
-openskills search calculator --verified
+| Workflow | When | What it does | Token |
+|---|---|---|---|
+| [PR validation](.github/workflows/pr-validation.yml) | every pull request | Checks the layout and frontmatter of changed skills ([`scripts/check-skills.py`](scripts/check-skills.py)), then runs `kungfu validate` and `kungfu scan --fail-on critical` on each. Results are in the run's summary. | read-only |
+| [Rebuild index](.github/workflows/rebuild-index.yml) | push to `main` that changes `skills/` | Re-checks and scans every skill on `main`, builds `index.db` and `packages/` with `kungfu registry build-index`, and commits them. kungfu runs in a read-only job; a second job only commits its output. | read-only, then `contents: write` |
+| [Verify skill](.github/workflows/verify-skill.yml) | run by a maintainer | Marks a merged skill verified or unverified in its `metadata.json`, then rebuilds the index. | `contents: write`, on `main` only |
 
-# Install a skill
-openskills install calculator
+kungfu is built from source at a pinned commit until it has a release.
 
-# Install from specific registry
-openskills install calculator --registry openskills-public
-```
+A merged skill starts **unverified**. A maintainer marks it **verified** after reviewing and trying it; `kungfu search --verified` shows only verified skills.
 
-### For Maintainers
+## Run your own registry
 
-```bash
-# Build index.db from skills directory
-openskills registry build-index --skills-dir ./skills --output ./index/index.db
+Fork this repository, replace the skills, and change the URL in `config/registry.toml` and in this README. Add the fork with `kungfu registry add --name <name> --url https://raw.githubusercontent.com/<owner>/<repo>/main`. For a private fork, add `--auth github` and set `GITHUB_TOKEN`.
 
-# Mark skill as verified
-openskills registry verify my-skill --skills-dir ./skills
+## Security
 
-# Mark skill as unverified
-openskills registry verify my-skill --unverify --skills-dir ./skills
-
-# Sync from whitelisted repos (requires GITHUB_TOKEN)
-openskills registry sync --whitelist ./config/whitelist.toml --skills-dir ./skills
-```
-
-### Authentication
-
-```bash
-# Configure GitHub token (for private repos)
-openskills auth github --token ghp_xxxx
-# Or use environment variable: GITHUB_TOKEN
-
-# Configure API key for a registry
-openskills auth api-key --name my-registry --key xxxx
-
-# Show authentication status
-openskills auth status
-```
-
-## GitHub Actions Workflows
-
-| Workflow | Trigger | Description |
-|----------|---------|-------------|
-| `pr-validation.yml` | PR to main | Validates SKILL.md format |
-| `rebuild-index.yml` | Push to main | Rebuilds index.db |
-| `sync-whitelist.yml` | Schedule/Manual | Syncs from whitelisted repos |
-| `verify-skill.yml` | Label/Comment | Handles verification |
-
-### Maintainer Commands
-
-In PR comments:
-- `/verify skill-name` - Mark skill as verified
-- `/unverify skill-name` - Mark skill as unverified
+Report a security problem with a skill or with this repository privately, through the **Security** tab (**Report a vulnerability**), not in a public issue. Problems with kungfu itself go to the [kungfu repository](https://github.com/agentskillspro/kungfu/security).
 
 ## License
 
-This registry infrastructure is licensed under Apache-2.0. Individual skills may have their own licenses specified in their SKILL.md manifests.
+The registry (workflows, scripts, configuration and the skills written by its maintainers) is licensed under the [Apache License 2.0](LICENSE). Each skill states its own licence in the `license` field of its `SKILL.md`; see [CONTRIBUTING.md](CONTRIBUTING.md#licence).

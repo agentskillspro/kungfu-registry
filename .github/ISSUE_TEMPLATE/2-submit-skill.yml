@@ -32,7 +32,7 @@ body:
     attributes:
       label: Confirmations
       options:
-        - label: I wrote this skill or have the right to contribute it, and I agree to license it under MIT.
+        - label: I wrote this skill or have the right to contribute it under the open source licence in its `license` field (Apache-2.0 if it has none).
           required: true
         - label: I checked the commands in it, and it contains no secrets or instructions to fetch and run remote code.
           required: true

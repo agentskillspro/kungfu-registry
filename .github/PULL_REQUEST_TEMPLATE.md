@@ -7,10 +7,10 @@
 - [ ] The skill is `skills/<name>/SKILL.md`, and the folder name equals the frontmatter `name`.
 - [ ] The name follows the rules in CONTRIBUTING.md (no `anthropic`/`claude`, no reserved prefix).
 - [ ] `description` says what the skill does **and when to use it** (max 1,024 characters).
-- [ ] `kungfu validate skills/<name>` passes.
+- [ ] `python3 scripts/check-skills.py skills/<name>` and `kungfu validate skills/<name>` pass.
 - [ ] `kungfu scan skills/<name>` reports no critical findings (explain any warnings below).
 - [ ] Declared `capabilities` are the minimum the skill needs.
-- [ ] Binary files (`*.wasm`, `*.zip`) are committed through Git LFS.
+- [ ] If this changes a published skill, `version` is bumped.
 - [ ] No secrets, and no instructions to fetch and run remote code.
 - [ ] The `license` field is set, and I have the right to contribute this skill.
 

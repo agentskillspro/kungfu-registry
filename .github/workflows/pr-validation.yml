@@ -37,6 +37,9 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
+      - name: Test registry checker
+        run: python3 -m unittest discover -s tests -v
+
       - name: Check layout and frontmatter
         id: layout
         env:

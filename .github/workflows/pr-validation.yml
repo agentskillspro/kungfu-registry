@@ -2,7 +2,8 @@ name: PR validation
 
 # Checks a pull request's skills: the registry's layout and frontmatter rules
 # (scripts/check-skills.py), then `kungfu validate` and `kungfu scan` on each
-# changed skill. Results go to the job summary.
+# changed skill. When `scripts/` or `tests/` changes, it also runs the
+# check-skills unit tests. Results go to the job summary.
 #
 # Runs on `pull_request`, so a pull request from a fork gets a read-only token
 # and no secrets. Nothing here writes to the repository.
@@ -36,6 +37,21 @@ jobs:
           # checker can diff them.
           fetch-depth: 2
           persist-credentials: false
+
+      - name: Run check-skills unit tests
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          # On a pull request, only when the checker or its tests change;
+          # a manual run always runs them. The checkout above has the
+          # merge commit and its first parent, so this diff is the PR's.
+          if [ "$EVENT_NAME" = "pull_request" ] &&
+             ! git diff --name-only HEAD^1 HEAD |
+               grep -Eq '^(scripts|tests)/'; then
+            echo "No scripts/ or tests/ changes; skipping unit tests."
+            exit 0
+          fi
+          python3 -m unittest discover tests
 
       - name: Check layout and frontmatter
         id: layout

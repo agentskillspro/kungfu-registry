@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to this registry (its workflows, scripts and the skills
+it ships) are documented in this file. Each skill also carries its own
+version in its `SKILL.md`.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+No versions have been tagged yet. The current state of the registry:
+
+### Added
+
+- Skills: `commit-message`, `changelog-entry`, `pr-description`,
+  `hello-world` and `medical-qa-research`.
+- Pull request validation: `scripts/check-skills.py` layout and frontmatter
+  rules, then `kungfu validate` and `kungfu scan` on each changed skill, with
+  unit tests for the checker.
+- The Rebuild index workflow, which publishes `index.db` and `packages/` on
+  `main` so kungfu can use the repository as a standard registry.
+- The Verify skill workflow, which records a maintainer's review in a
+  skill's `metadata.json`.
+
+### Changed
+
+- The repository now serves kungfu; the earlier OpenSkills commands and
+  Git LFS storage for the index are gone.
+
+[Unreleased]: https://github.com/agentskillspro/kungfu-registry/commits/main

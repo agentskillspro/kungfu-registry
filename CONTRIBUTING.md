@@ -131,6 +131,10 @@ Each skill is licensed under the licence named in its `license` field. By contri
 - **Improve the checks**: `scripts/check-skills.py` and the workflows in `.github/workflows/`.
 - **Answer questions** in [Discussions Q&A](https://github.com/agentskillspro/kungfu-registry/discussions/categories/q-a).
 
+## Releasing
+
+Skills are versioned on their own, in their `SKILL.md`. To tag a release of the registry as a whole, add a `## [X.Y.Z] - YYYY-MM-DD` section to [CHANGELOG.md](CHANGELOG.md) (moving the entries out of `[Unreleased]`), then tag the commit `vX.Y.Z` and push the tag. The release workflow creates the GitHub release with that section as its notes, and fails if the section is missing.
+
 ## Security
 
 Never report a security problem in a public issue, pull request or discussion. Open this repository's **Security** tab and choose **Report a vulnerability** instead. That includes a skill in this registry that tries to exfiltrate data, inject instructions, or get past kungfu's scanner or sandbox. Problems with kungfu itself go to the [kungfu repository](https://github.com/agentskillspro/kungfu)'s Security tab.

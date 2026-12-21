@@ -1,5 +1,8 @@
 # kungfu-registry
 
+[![Rebuild index](https://github.com/agentskillspro/kungfu-registry/actions/workflows/rebuild-index.yml/badge.svg)](https://github.com/agentskillspro/kungfu-registry/actions/workflows/rebuild-index.yml)
+[![License](https://img.shields.io/github/license/agentskillspro/kungfu-registry)](LICENSE)
+
 A public registry of Agent Skills (`SKILL.md`) for [kungfu](https://github.com/agentskillspro/kungfu), the tool that scans, sandboxes and serves skills on your own machines.
 
 Every skill here has been through `kungfu validate` and `kungfu scan` in CI, and a maintainer has read it before merging. The registry is a plain Git repository: kungfu reads a SQLite index and zip packages straight from `raw.githubusercontent.com`, so there is no server to run.

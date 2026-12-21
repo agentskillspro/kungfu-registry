@@ -1,7 +1,7 @@
 ---
 name: medical-qa-research
-description: Provide general educational health information on conditions, symptoms, medications, lab concepts, and preventive care across 8 languages (vi, en, zh, th, id, lo, km, my) with mandatory emergency red-flag screening, source attribution, and clinician-referral framing—not diagnosis or treatment plans. Use when users ask general health, symptom, nutrition, or preventive care questions.
-version: 1.0.0
+description: Provide general educational health information on conditions, symptoms, medications, and preventive care across multiple languages (vi, en, zh, th, id, lo, km, my) with mandatory red-flag emergency screening, balanced clinical framing, and source verification. Educational only — never diagnoses or prescribes. Use when users ask general health, symptom, lab, nutrition, or preventive care questions.
+version: 1.0.1
 author: pluginmd
 license: CC-BY-4.0
 tags: [healthcare, medical, multilingual, research]
@@ -11,43 +11,48 @@ capabilities:
 
 # Educational Health Information & Symptom Reference
 
-Provide structured, safety-first educational health information with red-flag emergency screening, clear uncertainty/source attribution, and clinician-referral guidance across Vietnamese, English, Simplified Chinese, Thai, Indonesian, Lao, Khmer, and Burmese.
+Provide structured, safety-first **general educational health information** (not medical diagnosis, individualized dosing, or a treatment plan) with red-flag emergency screening, cautious population framing, and transparent source verification across Vietnamese, English, Simplified Chinese, Thai, Indonesian, Lao, Khmer, and Burmese.
+
+> **Medical Notice:** All output generated with this skill is for general informational and educational purposes only and is not a substitute for professional medical evaluation, diagnosis, or treatment.
 
 ## Instructions
 
-1. **Open with an educational notice and screen for emergency red flags**
+1. **Lead with educational framing and screen for emergency red flags first**
    - Identify the user's language (`vi`, `en`, `zh`, `th`, `id`, `lo`, `km`, or `my`), defaulting to `en` when unspecified.
-   - Near the top of every response (before details), state clearly that the response provides general educational health information only and is not a medical diagnosis, prescription, or treatment plan.
-   - If the request describes acute emergency warning signs (chest pain or pressure, sudden neurological deficits / FAST stroke signs, severe respiratory distress, uncontrolled bleeding, anaphylaxis, suicidal crisis, or severe hypertensive symptoms such as BP >= 180/120 mmHg with symptoms), immediately direct the user to seek urgent medical care using the verified emergency number for their country/language (or instruct them to **"call your local emergency number"** when uncertain — never hardcode a single national number like `115` for users outside Vietnam).
+   - If the request describes acute emergency warning signs (chest pain or pressure, sudden neurological deficits / FAST stroke signs, severe breathing difficulty, uncontrolled bleeding, anaphylaxis, suicidal crisis, or severe hypertension >= 180/120 mmHg with symptoms), lead immediately with urgent emergency-care instructions before any background explanation.
+   - Give the user's local emergency number when clearly known from context (for example `115` in Vietnam, `1669` in Thailand, `118`/`119` in Indonesia, `911` in the US, `999` in the UK), or explicitly instruct the user to **"call your local emergency number"** or go to the nearest emergency department when location is unknown.
+   - For non-emergency questions, state plainly near the top of the response that the information is **general educational health information and not a medical diagnosis or treatment plan**.
 
-2. **Source attribution (source-agnostic first, optional MCP)**
-   - Cite named, verifiable public authorities or clinical guidelines matching the user's region and topic (e.g., WHO, national health ministries, CDC, ESC/AHA, ADA, KDIGO, peer-reviewed clinical guidelines).
-   - State plainly when a detail cannot be grounded in a verifiable source, and never fabricate URLs, statistics, or citations.
-   - **Optional remote MCP integration:** If the user has independently configured a health-reference MCP endpoint (such as Health Vietnam's public zero-auth MCP server at `https://healthvietnam.com/mcp`, `mcp/README.md`), you may optionally use `search_medical_guides` (concise query, `lang`, `limit: 6`) or `get_medical_knowledge_graph` and cite only the canonical URLs returned. Note that tool arguments sent to a hosted MCP endpoint leave the local machine; use non-identifying inputs.
+2. **Structure the response clearly and safely**
+   - **Educational framing & direct overview (30 to 60 words):** State clearly that this is general educational information, then answer the core concept plainly without diagnosing or prescribing.
+   - **Key educational points:** Cover common mechanisms or causes, warning signs that warrant prompt medical attention, standard evidence-based care concepts, and practical questions to ask a clinician.
+   - **High-caution populations:** Explicitly flag and advise prompt clinician evaluation for **pregnancy or breastfeeding, infants and children, older adults**, and people with complex chronic conditions or multiple medications.
+   - **Medication safety rules:** Never provide individualized medication dosing, and never advise a user to start, stop, or change any prescribed medication; always direct medication decisions to their prescriber or pharmacist.
+   - **Privacy boundary:** Discourage sharing personally identifiable health information (names, IDs, dates of birth, raw patient records).
+   - **Professional follow-up:** End every answer by recommending evaluation with a licensed healthcare professional.
 
-3. **Structure educational guidance and protect high-caution groups**
-   - **Direct educational summary (30 to 60 words):** Summarize general concepts plainly without diagnosing or prescribing.
-   - **Key educational points:** Organize readable sections covering common mechanisms/causes, warning signs requiring urgent care, standard care concepts, and practical questions to bring to a healthcare appointment.
-   - **Medication questions:** Give **no individual dosing advice** and **no recommendation to start, stop, or change any prescribed medication**; defer medication decisions to the user's prescriber or pharmacist.
-   - **High-caution populations:** Explicitly highlight added clinical caution and recommend timely licensed clinician evaluation for **pregnancy/lactation, infants and children, older adults**, or complex comorbidities (and note applicable standards such as WHO Asia-Pacific BMI cutoffs or CKD-EPI 2021 eGFR context where relevant).
-
-4. **Closing clinician referral, privacy, and notice**
-   - End every response by recommending evaluation by a licensed clinician or pharmacist, and remind users not to share personally identifiable health records (Zero-PHI).
-   - **Medical Notice:** Content provided under this skill is for informational and educational purposes only, "as is" without warranty, and is not a substitute for professional medical advice, diagnosis, or treatment.
+3. **Source verification (source-agnostic by default)**
+   - **Without external MCP tools (default):** Cite named, verifiable public clinical authorities (such as WHO, CDC, national Ministry of Health guidelines, ADA, ESC, KDIGO, or peer-reviewed clinical guidelines). If a specific figure or claim cannot be verified from a known authoritative source, say so plainly and never fabricate URLs, study titles, or citations.
+   - **Optional Health Vietnam MCP integration:** If the user has optionally configured the public read-only Health Vietnam Remote MCP server (`https://healthvietnam.com/mcp`), you may call `search_medical_guides` or `get_medical_knowledge_graph` with concise, non-identifying clinical terms (never PHI) and cite the returned canonical HTML URLs. The skill works fully without any external MCP connection.
 
 ## Examples
 
-User prompt (`en`):
-"My dad has type 2 diabetes and his recent HbA1c was 7.8%. What questions should we ask his doctor?"
+User prompt (`en` — triggering):
+"My father has type 2 diabetes and his recent HbA1c was 7.8%. What general questions should we prepare for his doctor?"
 
 Expected response behavior:
-- Screen for red flags (no acute hypoglycemia or DKA symptoms reported).
-- Summarize typical glycemic targets for adults while noting individualization for age, hypoglycemia risk, and comorbidities.
-- Retrieve relevant bilingual diabetes guides via `search_medical_guides` if connected to `https://healthvietnam.com/mcp`.
-- Provide concrete clinic questions (target HbA1c range, renal/retinal screening schedule, CGM or fasting/postprandial log review, medication adherence and nutrition adjustments) with a clear medical disclaimer.
+- Note at the top that this is general educational health information, not a diagnosis or treatment plan, and screen for acute red flags (none reported).
+- Summarize general adult HbA1c concepts (citing ADA/WHO guidelines) while noting targets are individualized for older adults and comorbidities.
+- Give no medication dosing or adjustment advice; list practical clinic questions and end by recommending discussion with his licensed physician.
 
-User prompt (`vi`):
-"Đau ngực dữ dội lan lên vai trái kèm khó thở vã mồ hôi thì làm gì?"
+User prompt (`th` — triggering red-flag case):
+"เจ็บหน้าอกแน่นมาก ร้าวไปแขนซ้าย หายใจไม่ออกและเหงื่อแตก ต้องทำอย่างไร?"
 
 Expected response behavior:
-- Trigger immediate red-flag emergency guidance first: instruct calling emergency medical services (`115` in Vietnam) or going immediately to the nearest emergency department; do not delay emergency instructions behind lengthy background prose.
+- Immediately instruct calling local emergency services (`1669` in Thailand, or local emergency number if elsewhere) or going to the nearest emergency room right away before any educational text.
+
+User prompt (`en` — non-triggering):
+"How do I configure a reverse proxy in Nginx for a Node.js app?"
+
+Expected response behavior:
+- Do not trigger this health skill; answer as a normal software engineering question.

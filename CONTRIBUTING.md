@@ -61,7 +61,9 @@ capabilities:
 
 `license` is required: an [SPDX identifier](https://spdx.org/licenses/) for an open source licence, such as `Apache-2.0` or `MIT`. See [Licence](#licence).
 
-`version`, `author` and `tags` are optional, and `kungfu validate` recommends them. Bump `version` when you change a published skill: kungfu installs by version, and the index publishes `packages/<name>-<version>.zip`.
+`version`, `author` and `tags` are optional. When set, `version` must be
+`MAJOR.MINOR.PATCH`, optionally followed by a pre-release such as `-rc.1`.
+`kungfu validate` recommends these fields. Bump `version` when you change a published skill: kungfu installs by version, and the index publishes `packages/<name>-<version>.zip`.
 
 kungfu also recommends `## Instructions` and `## Examples` sections in the body.
 

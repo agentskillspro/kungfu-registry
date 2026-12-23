@@ -81,6 +81,27 @@ class CheckSkillTest(unittest.TestCase):
         self.assertEqual(len(errors), 1, errors)
         self.assertIn(text, errors[0])
 
+    def test_valid_versions(self):
+        for version in (None, "1.2.3", "1.2.3-rc.1", "0.0.0", "1.2.3-alpha-beta.2"):
+            with self.subTest(version=version):
+                self.make_skill(fields={"version": version})
+                self.assertEqual(check_skills.check_skill("example-skill"), [])
+
+    def test_invalid_versions(self):
+        for version in ("1.0 beta", "v2", "1.0.0/x", "", "1.2", "1.2.3+build", "1.2.3-"):
+            with self.subTest(version=version):
+                self.make_skill(fields={"version": version})
+                self.assert_only_error(
+                    check_skills.check_skill("example-skill"), "version"
+                )
+
+    def test_version_error_is_sanitized(self):
+        version = "v2|`::bad"
+        self.make_skill(fields={"version": version})
+        errors = check_skills.check_skill("example-skill")
+        self.assert_only_error(errors, check_skills.safe(version))
+        self.assertNotIn(version, errors[0])
+
     def test_valid_skill(self):
         folder = self.make_skill()
         (folder / "LICENSE").write_text("Apache-2.0\n", encoding="utf-8")
@@ -331,6 +352,11 @@ class RegistryConstantsTest(unittest.TestCase):
         with open(ROOT / "config" / "registry.toml", "rb") as f:
             cls.config = tomllib.load(f)
         cls.skills = cls.config["skills"]
+
+    def test_version_pattern(self):
+        self.assertEqual(
+            check_skills.VERSION_RE.pattern, self.skills["version_pattern"]
+        )
 
     def test_name_rules(self):
         self.assertEqual(

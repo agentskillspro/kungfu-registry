@@ -36,6 +36,7 @@ SKILLS = ROOT / "skills"
 # kungfu's own rule (lowercase letters, digits, single hyphens, at most 64
 # characters), plus the registry's: start with a letter.
 NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 MAX_NAME = 64
 RESERVED_PREFIXES = ("openai-", "test-")
 RESERVED_WORDS = ("anthropic", "claude")
@@ -135,6 +136,11 @@ def check_skill(name: str) -> list[str]:
         errors.append("frontmatter description is missing")
     if not fields.get("license"):
         errors.append("frontmatter license is missing (for example: license: Apache-2.0)")
+    if "version" in fields and not VERSION_RE.fullmatch(fields["version"]):
+        errors.append(
+            f"frontmatter version '{safe(fields['version'])}' must be MAJOR.MINOR.PATCH "
+            "with an optional pre-release (for example: 1.2.3-rc.1)"
+        )
     return errors
 
 

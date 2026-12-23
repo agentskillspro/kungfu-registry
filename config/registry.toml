@@ -28,6 +28,8 @@ required_fields = ["name", "description", "license"]
 max_description_length = 1024
 # Folder name = frontmatter name.
 name_pattern = "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+# Optional version, used in package filenames.
+version_pattern = '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$'
 max_name_length = 64
 reserved_prefixes = ["openai-", "test-"]
 reserved_words = ["anthropic", "claude"]

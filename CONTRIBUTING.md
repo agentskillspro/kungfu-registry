@@ -122,6 +122,10 @@ A merged skill starts as **unverified**. A maintainer marks it **verified** afte
 
 The registry itself (workflows, scripts, configuration, docs, and the skills its maintainers wrote) is licensed under the [Apache License 2.0](LICENSE).
 
+Accepted skill `license` identifiers are `Apache-2.0`, `MIT`, `BSD-2-Clause`,
+`BSD-3-Clause`, `ISC`, `MPL-2.0`, `CC0-1.0` and `CC-BY-4.0`. If you need another
+SPDX identifier, ask in your pull request before adding it.
+
 Each skill is licensed under the licence named in its `license` field. By contributing a skill, you confirm that you wrote it or have the right to contribute it under that licence, and that the licence allows the registry to redistribute it. If you're unsure, use `Apache-2.0`. Contributions to anything other than a skill are made under Apache-2.0.
 
 ## Other ways to help

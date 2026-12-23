@@ -139,6 +139,24 @@ class CheckSkillTest(unittest.TestCase):
         errors = check_skills.check_skill("example-skill")
         self.assert_only_error(errors, "license is missing")
 
+    def test_accepted_license_identifiers(self):
+        licenses = ["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause",
+                    "ISC", "MPL-2.0", "CC0-1.0", "CC-BY-4.0"]
+        for i, license_id in enumerate(licenses):
+            with self.subTest(license=license_id):
+                name = f"license-{i}"
+                self.make_skill(name, fields={"license": license_id})
+                self.assertEqual(check_skills.check_skill(name), [])
+
+    def test_unlisted_license_identifiers_are_rejected(self):
+        for i, license_id in enumerate(["TBD", "proprietary", "see repo", "mit", "MIT OR Apache-2.0"]):
+            with self.subTest(license=license_id):
+                name = f"license-{i}"
+                self.make_skill(name, fields={"license": license_id})
+                errors = check_skills.check_skill(name)
+                self.assert_only_error(errors, license_id)
+                self.assertIn("CONTRIBUTING.md", errors[0])
+
     def test_missing_frontmatter(self):
         self.make_skill(raw="# Example\n\nNo frontmatter here.\n")
         errors = check_skills.check_skill("example-skill")
@@ -359,6 +377,9 @@ class RegistryConstantsTest(unittest.TestCase):
             set(self.skills["required_fields"]),
             {"name", "description", "license"},
         )
+
+    def test_license_rules(self):
+        self.assertEqual(check_skills.ALLOWED_LICENSES, set(self.skills["allowed_licenses"]))
 
     def test_size_limits(self):
         self.assertEqual(

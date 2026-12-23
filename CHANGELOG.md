@@ -24,6 +24,8 @@ No versions have been tagged yet. The current state of the registry:
 
 ### Changed
 
+- `check-skills.py` accepts only listed SPDX licence identifiers in `license` (#20).
+
 - The repository now serves kungfu; the earlier OpenSkills commands and
   Git LFS storage for the index are gone.
 

@@ -7,6 +7,9 @@
 
 `kungfu registry build-index` stamps every build with the time, so --same
 compares the skill rows only, ignoring build and publish times.
+
+Exit status: 0 for success/equal, 1 for different indexes or a wrong count,
+and 2 for an unreadable index or invalid arguments.
 """
 
 from __future__ import annotations
@@ -20,15 +23,16 @@ COLUMNS = "name, version, description, checksum, download_url, verified, verifie
 
 
 def rows(path: str) -> list[tuple]:
-    if not Path(path).is_file():
-        return []
-    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
-        return con.execute(f"SELECT {COLUMNS} FROM skills ORDER BY name").fetchall()
-    except sqlite3.DatabaseError:
-        return []
-    finally:
-        con.close()
+        if not Path(path).is_file():
+            raise FileNotFoundError("not a regular file")
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            return con.execute(f"SELECT {COLUMNS} FROM skills ORDER BY name").fetchall()
+        finally:
+            con.close()
+    except (OSError, sqlite3.DatabaseError) as exc:
+        raise ValueError(f"{path}: {exc}") from exc
 
 
 def main() -> int:
@@ -38,12 +42,15 @@ def main() -> int:
     parser.add_argument("--same", action="store_true", help="compare two indexes")
     args = parser.parse_args()
 
-    if args.same:
-        if len(args.index) != 2:
-            parser.error("--same takes two indexes")
-        return 0 if rows(args.index[0]) == rows(args.index[1]) else 1
-
-    found = rows(args.index[0])
+    if args.same and len(args.index) != 2:
+        parser.error("--same takes two indexes")
+    try:
+        if args.same:
+            return 0 if rows(args.index[0]) == rows(args.index[1]) else 1
+        found = rows(args.index[0])
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     print("## Index\n")
     print("| Skill | Version | Verified | Package |")
     print("|---|---|---|---|")

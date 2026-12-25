@@ -25,6 +25,10 @@ schema_version = 2
 [skills]
 directory = "skills"
 required_fields = ["name", "description", "license"]
+allowed_licenses = [
+  "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause",
+  "ISC", "MPL-2.0", "CC0-1.0", "CC-BY-4.0",
+]
 max_description_length = 1024
 # Folder name = frontmatter name.
 name_pattern = "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"

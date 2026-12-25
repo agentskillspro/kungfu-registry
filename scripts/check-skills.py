@@ -40,6 +40,11 @@ MAX_NAME = 64
 RESERVED_PREFIXES = ("openai-", "test-")
 RESERVED_WORDS = ("anthropic", "claude")
 
+ALLOWED_LICENSES = {
+    "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause",
+    "ISC", "MPL-2.0", "CC0-1.0", "CC-BY-4.0",
+}
+
 ALLOWED_FILES = {"SKILL.md", "skill.wasm", "metadata.json", "LICENSE", "LICENSE.txt", "LICENSE.md"}
 ALLOWED_DIRS = {"scripts", "references", "assets"}
 MAX_FILE_BYTES = 2 * 1024 * 1024
@@ -135,6 +140,11 @@ def check_skill(name: str) -> list[str]:
         errors.append("frontmatter description is missing")
     if not fields.get("license"):
         errors.append("frontmatter license is missing (for example: license: Apache-2.0)")
+    elif fields["license"] not in ALLOWED_LICENSES:
+        errors.append(
+            f"frontmatter license '{safe(fields['license'])}' is not accepted; "
+            "use an SPDX identifier listed in CONTRIBUTING.md"
+        )
     return errors
 
 

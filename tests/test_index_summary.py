@@ -1,4 +1,4 @@
-"""Unreadable indexes must not compare equal to valid empty registries."""
+"""Test index summaries, row comparisons and unreadable index errors."""
 
 import importlib.util
 import sqlite3
@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "index-summary.py"
@@ -20,19 +21,18 @@ class IndexSummaryTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
 
-    def database(self, name, skill=None):
+    def database(self, name, *skills):
         path = self.root / name
-        with sqlite3.connect(path) as con:
+        with closing(sqlite3.connect(path)) as con, con:
             con.execute(
                 "CREATE TABLE skills (name TEXT, version TEXT, description TEXT, "
                 "checksum TEXT, download_url TEXT, verified INTEGER, "
                 "verified_at TEXT, verified_by TEXT)"
             )
-            if skill:
-                con.execute(
-                    "INSERT INTO skills VALUES (?, '1', 'example', 'hash', 'package.zip', 0, NULL, NULL)",
-                    (skill,),
-                )
+            con.executemany(
+                "INSERT INTO skills VALUES (?, '1', 'example', 'hash', 'package.zip', 0, NULL, NULL)",
+                [(skill,) for skill in skills],
+            )
         return path
 
     def run_summary(self, *args):
@@ -41,12 +41,34 @@ class IndexSummaryTest(unittest.TestCase):
             capture_output=True, text=True, check=False,
         )
 
+    def test_expect_two_and_display_verification_per_skill(self):
+        path = self.database("skills.db", "bravo", "alpha")
+        with closing(sqlite3.connect(path)) as con, con:
+            con.execute("UPDATE skills SET verified = 1, verified_by = 'reviewer' WHERE name = 'alpha'")
+
+        result = self.run_summary(path, "--expect", "2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = [line for line in result.stdout.splitlines() if line.startswith("| `")]
+        self.assertEqual(rows, [
+            "| `alpha` | 1 | yes (reviewer) | `package.zip` |",
+            "| `bravo` | 1 | no | `package.zip` |",
+        ])
+
+    def test_same_ignores_insertion_order_but_compares_checksums(self):
+        first = self.database("first.db", "alpha", "bravo")
+        second = self.database("second.db", "bravo", "alpha")
+        self.assertEqual(self.run_summary("--same", first, second).returncode, 0)
+
+        with closing(sqlite3.connect(second)) as con, con:
+            con.execute("UPDATE skills SET checksum = 'changed' WHERE name = 'bravo'")
+        self.assertEqual(self.run_summary("--same", first, second).returncode, 1)
+
     def test_invalid_indexes_are_errors_in_display_and_comparison(self):
         missing = self.root / "missing.db"
         corrupt = self.root / "corrupt.db"
         corrupt.write_bytes(b"not a SQLite database")
         no_table = self.root / "no-table.db"
-        with sqlite3.connect(no_table) as con:
+        with closing(sqlite3.connect(no_table)) as con, con:
             con.execute("CREATE TABLE unrelated (value TEXT)")
         valid = self.database("valid.db")
         for path in (missing, corrupt, no_table):

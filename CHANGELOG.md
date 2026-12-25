@@ -22,6 +22,10 @@ No versions have been tagged yet. The current state of the registry:
 - The Verify skill workflow, which records a maintainer's review in a
   skill's `metadata.json`.
 
+### Fixed
+
+- `scripts/index-summary.py` reports a missing or unreadable index instead of treating it as empty (#19).
+
 ### Changed
 
 - The repository now serves kungfu; the earlier OpenSkills commands and

@@ -12,6 +12,7 @@ No versions have been tagged yet. The current state of the registry:
 
 ### Added
 
+- Unit tests for `scripts/index-summary.py` (#18).
 - Skills: `commit-message`, `changelog-entry`, `pr-description`,
   `hello-world` and `medical-qa-research`.
 - Pull request validation: `scripts/check-skills.py` layout and frontmatter

@@ -28,6 +28,8 @@ No versions have been tagged yet. The current state of the registry:
 
 ### Changed
 
+- The README Skills table now lists `medical-qa-research` (#17).
+
 - `check-skills.py` accepts only listed SPDX licence identifiers in `license` (#20).
 
 - The repository now serves kungfu; the earlier OpenSkills commands and

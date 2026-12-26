@@ -15,6 +15,7 @@ Every skill here has been through `kungfu validate` and `kungfu scan` in CI, and
 | [`changelog-entry`](skills/changelog-entry/SKILL.md) | Adds a CHANGELOG entry or release section in the file's existing format. |
 | [`pr-description`](skills/pr-description/SKILL.md) | Writes a pull request title and description, filling in the PR template. |
 | [`hello-world`](skills/hello-world/SKILL.md) | The smallest complete skill: checks that installs work, and is a template to copy. |
+| [`medical-qa-research`](skills/medical-qa-research/SKILL.md) | Provides educational health information, screens for urgent warning signs and never diagnoses or prescribes. |
 
 The full, current list is in [`index.db`](index.db), or run `kungfu search` after adding the registry. Want a skill that isn't here? [Request it](https://github.com/agentskillspro/kungfu-registry/issues/new?template=1-request-skill.yml), or see the open [skill requests](https://github.com/agentskillspro/kungfu-registry/issues?q=is%3Aissue+is%3Aopen+label%3Askill-request).
 

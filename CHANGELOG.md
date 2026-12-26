@@ -25,9 +25,10 @@ No versions have been tagged yet. The current state of the registry:
 ### Fixed
 
 - `scripts/index-summary.py` reports a missing or unreadable index instead of treating it as empty (#19).
-- The README Skills table now lists `medical-qa-research` (#17).
 
 ### Changed
+
+- The README Skills table now lists `medical-qa-research` (#17).
 
 - `check-skills.py` accepts only listed SPDX licence identifiers in `license` (#20).
 

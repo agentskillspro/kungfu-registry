@@ -7,8 +7,8 @@ Use this checklist when reviewing a skill before it is published in the registry
 - Skill name, version, and source commit.
 - Files reviewed, including scripts and configuration.
 - Network access, file access, and command execution required by the skill.
-- Security scan result and date.
-- Any warning that was accepted, with the reason.
+- Link to the PR validation run, date, and results of `check-skills.py`, `kungfu validate`, and `kungfu scan`.
+- For a suspected false positive, link the explanation in the PR. A clean scan is required.
 
 ## Reviewer checks
 

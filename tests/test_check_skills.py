@@ -134,6 +134,41 @@ class CheckSkillTest(unittest.TestCase):
         errors = check_skills.check_skill("example-skill")
         self.assert_only_error(errors, "description is missing")
 
+    def test_description_at_limit(self):
+        self.make_skill(fields={"description": "x" * 1024})
+        self.assertEqual(check_skills.check_skill("example-skill"), [])
+
+    def test_description_over_limit(self):
+        self.make_skill(fields={"description": "x" * 1025})
+        errors = check_skills.check_skill("example-skill")
+        self.assert_only_error(errors, "description is 1025 characters")
+
+    def test_description_with_xml_tags(self):
+        self.make_skill(fields={"description": "Does <b>things</b>."})
+        errors = check_skills.check_skill("example-skill")
+        self.assert_only_error(errors, "must not contain XML tags")
+
+    def test_description_block_scalar_over_limit(self):
+        raw = (
+            "---\nname: example-skill\ndescription: >\n  "
+            + "x" * 1025
+            + "\nlicense: Apache-2.0\n---\n\n# Example\n"
+        )
+        self.make_skill(raw=raw)
+        errors = check_skills.check_skill("example-skill")
+        self.assert_only_error(errors, "description is 1025 characters")
+
+    def test_description_literal_blank_line_counts_towards_limit(self):
+        raw = (
+            "---\nname: example-skill\ndescription: |-\n  "
+            + "x" * 512
+            + "\n\n  " + "y" * 511
+            + "\nlicense: Apache-2.0\n---\n\n# Example\n"
+        )
+        self.make_skill(raw=raw)
+        errors = check_skills.check_skill("example-skill")
+        self.assert_only_error(errors, "description is 1025 characters")
+
     def test_missing_license(self):
         self.make_skill(fields={"license": None})
         errors = check_skills.check_skill("example-skill")
@@ -276,6 +311,39 @@ class FrontmatterTest(unittest.TestCase):
                 "description": "Does a thing: with a colon.",
                 "license": "Apache-2.0",
             },
+        )
+
+    def test_literal_block_scalar_preserves_blank_lines(self):
+        text = (
+            "---\n"
+            "name: example-skill\n"
+            "description: |\n"
+            "  First line.\n"
+            "\n"
+            "  Second line.\n"
+            "license: Apache-2.0\n"
+            "---\n"
+        )
+        self.assertEqual(
+            check_skills.frontmatter(text)["description"],
+            "First line.\n\nSecond line.",
+        )
+
+    def test_folded_block_scalar_preserves_blank_lines(self):
+        text = (
+            "---\n"
+            "name: example-skill\n"
+            "description: >\n"
+            "  First\n"
+            "  line.\n"
+            "\n"
+            "  Second line.\n"
+            "license: Apache-2.0\n"
+            "---\n"
+        )
+        self.assertEqual(
+            check_skills.frontmatter(text)["description"],
+            "First line.\nSecond line.",
         )
 
     def test_no_frontmatter(self):

@@ -37,6 +37,8 @@ SKILLS = ROOT / "skills"
 # characters), plus the registry's: start with a letter.
 NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 MAX_NAME = 64
+MAX_DESCRIPTION = 1024
+XML_TAG_RE = re.compile(r"</?[A-Za-z][^>]*>")
 RESERVED_PREFIXES = ("openai-", "test-")
 RESERVED_WORDS = ("anthropic", "claude")
 
@@ -78,15 +80,41 @@ def frontmatter(text: str) -> dict[str, str] | None:
     if not lines or lines[0].strip() != "---":
         return None
     fields: dict[str, str] = {}
-    for line in lines[1:]:
+    index = 1
+    while index < len(lines):
+        line = lines[index]
+        index += 1
         if line.strip() == "---":
             return fields
         m = re.match(r"^([A-Za-z_][A-Za-z0-9_-]*):\s*(.*?)\s*$", line)
-        if m:
-            value = m.group(2)
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-                value = value[1:-1]
-            fields[m.group(1)] = value
+        if not m:
+            continue
+        value = m.group(2)
+        if value[:1] in (">", "|"):
+            parts = []
+            while index < len(lines) and (
+                lines[index].startswith((" ", "\t")) or not lines[index].strip()
+            ):
+                parts.append(lines[index].strip())
+                index += 1
+            if value.startswith(">"):
+                # Folded: single line breaks become spaces, but a blank line
+                # stays a line break, so it still counts towards the limit.
+                folded = ""
+                for part in parts:
+                    if not part:
+                        folded += "\n"
+                    elif folded and not folded.endswith("\n"):
+                        folded += " " + part
+                    else:
+                        folded += part
+                value = folded.strip()
+            else:
+                # Literal: keep every line, blank ones included.
+                value = "\n".join(parts).strip()
+        elif len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        fields[m.group(1)] = value
     return None  # no closing ---
 
 
@@ -136,8 +164,16 @@ def check_skill(name: str) -> list[str]:
         return errors + ["SKILL.md must start with YAML frontmatter between two --- lines"]
     if fields.get("name") != name:
         errors.append(f"frontmatter name '{safe(fields.get('name', ''))}' must equal the folder name '{name}'")
-    if not fields.get("description"):
+    description = fields.get("description", "")
+    if not description:
         errors.append("frontmatter description is missing")
+    elif len(description) > MAX_DESCRIPTION:
+        errors.append(
+            f"frontmatter description is {len(description)} characters; "
+            f"the limit is {MAX_DESCRIPTION}"
+        )
+    if XML_TAG_RE.search(description):
+        errors.append("frontmatter description must not contain XML tags")
     if not fields.get("license"):
         errors.append("frontmatter license is missing (for example: license: Apache-2.0)")
     elif fields["license"] not in ALLOWED_LICENSES:

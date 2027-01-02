@@ -25,6 +25,9 @@ No versions have been tagged yet. The current state of the registry:
 
 ### Fixed
 
+- `scripts/check-skills.py` now enforces the 1,024-character description
+  limit and the no-XML-tags rule, including descriptions written as YAML
+  block scalars (#8).
 - `scripts/index-summary.py` reports a missing or unreadable index instead of treating it as empty (#19).
 
 ### Changed

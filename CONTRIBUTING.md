@@ -57,7 +57,7 @@ capabilities:
 - must not contain `anthropic` or `claude`, and must not start with `openai-` or `test-`;
 - must equal the folder name.
 
-`description` is required, at most 1,024 characters, with no XML tags. Say what the skill does **and when to use it**: agents decide whether to load a skill from its description.
+`description` is required, at most 1,024 characters (blank lines in a block scalar count too), with no XML tags. A literal block (`description: |`) keeps its line breaks, blank lines included; a folded block (`description: >`) joins lines with spaces but keeps a blank line as a line break. Say what the skill does **and when to use it**: agents decide whether to load a skill from its description.
 
 `license` is required: an [SPDX identifier](https://spdx.org/licenses/) for an open source licence, such as `Apache-2.0` or `MIT`. See [Licence](#licence).
 
@@ -104,7 +104,7 @@ A clean scan is required. If the scanner flags something you believe is a false 
 
 Title it `Add skill: <name>` and fill in the checklist. The [PR validation](.github/workflows/pr-validation.yml) workflow then, for each skill the PR adds or changes:
 
-1. runs `scripts/check-skills.py`: the folder layout, that the frontmatter `name` matches the folder and avoids reserved names, that `description` and `license` are set, size limits, and that the PR doesn't edit generated files (`index.db`, `packages/`, `metadata.json`);
+1. runs `scripts/check-skills.py`: the folder layout, that the frontmatter `name` matches the folder and avoids reserved names, that `description` is set and within 1,024 characters with no XML tags, and `license` is set, size limits, and that the PR doesn't edit generated files (`index.db`, `packages/`, `metadata.json`);
 2. runs `kungfu validate`;
 3. runs `kungfu scan --fail-on critical`.
 
